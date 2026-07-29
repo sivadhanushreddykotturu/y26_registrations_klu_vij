@@ -1,6 +1,6 @@
 /**
  * KLEF Registration Assistant - Mobile-First Step-by-Step Wizard Logic
- * With Row-Group Constraint Enforcement
+ * With Multi-Cluster (Row) Selection & Filtering
  */
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -28,6 +28,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const subjectTitle = document.getElementById('subject-title');
   const subjectSearchInput = document.getElementById('subject-search-input');
   const facultyOptionsList = document.getElementById('faculty-options-list');
+  const clusterPillsList = document.getElementById('cluster-pills-list');
 
   // Step 3 Summary View Elements
   const ticketBranchName = document.getElementById('ticket-branch-name');
@@ -35,38 +36,38 @@ document.addEventListener('DOMContentLoaded', () => {
   const changeBranchBtn = document.getElementById('change-branch-btn');
   const summaryBottomBackBtn = document.getElementById('summary-bottom-back-btn');
 
-  // Branch Row-Group Definitions matching PDF Option Form Rows
-  const BRANCH_GROUPS = {
+  // Branch Row-Group / Cluster Definitions matching PDF Option Forms
+  const BRANCH_CLUSTERS = {
     'cse_ece_dayscholars': [
-      { id: 'g1', label: 'Row 1 (Sections S01 - S04)', sections: ['S01', 'S02', 'S03', 'S04'] },
-      { id: 'g2', label: 'Row 2 (Sections S05 - S08)', sections: ['S05', 'S06', 'S07', 'S08'] },
-      { id: 'g3', label: 'Row 3 (Sections S09 - S12)', sections: ['S09', 'S10', 'S11', 'S12'] },
-      { id: 'g4', label: 'Row 4 [FLNP] (Sections S13 - S16)', sections: ['S13', 'S14', 'S15', 'S16'] },
-      { id: 'g5', label: 'Row 5 [FLNP] (Sections S17 - S20)', sections: ['S17', 'S18', 'S19', 'S20'] }
+      { id: 'c1', name: 'Cluster 1', label: 'Cluster 1 (S01-S04)', sections: ['S01', 'S02', 'S03', 'S04'] },
+      { id: 'c2', name: 'Cluster 2', label: 'Cluster 2 (S05-S08)', sections: ['S05', 'S06', 'S07', 'S08'] },
+      { id: 'c3', name: 'Cluster 3', label: 'Cluster 3 (S09-S12)', sections: ['S09', 'S10', 'S11', 'S12'] },
+      { id: 'c4', name: 'Cluster 4', label: 'Cluster 4 [FLNP] (S13-S16)', sections: ['S13', 'S14', 'S15', 'S16'] },
+      { id: 'c5', name: 'Cluster 5', label: 'Cluster 5 [FLNP] (S17-S20)', sections: ['S17', 'S18', 'S19', 'S20'] }
     ],
     'cse_ece_hostelers': [
-      { id: 'g1', label: 'Row 1 (Sections S33 - S36)', sections: ['S33', 'S34', 'S35', 'S36'] },
-      { id: 'g2', label: 'Row 2 (Sections S37 - S40)', sections: ['S37', 'S38', 'S39', 'S40'] },
-      { id: 'g3', label: 'Row 3 [FLNP] (Sections S41 - S44)', sections: ['S41', 'S42', 'S43', 'S44'] },
-      { id: 'g4', label: 'Row 4 (Sections S45 - S48)', sections: ['S45', 'S46', 'S47', 'S48'] }
+      { id: 'c1', name: 'Cluster 1', label: 'Cluster 1 (S33-S36)', sections: ['S33', 'S34', 'S35', 'S36'] },
+      { id: 'c2', name: 'Cluster 2', label: 'Cluster 2 (S37-S40)', sections: ['S37', 'S38', 'S39', 'S40'] },
+      { id: 'c3', name: 'Cluster 3', label: 'Cluster 3 [FLNP] (S41-S44)', sections: ['S41', 'S42', 'S43', 'S44'] },
+      { id: 'c4', name: 'Cluster 4', label: 'Cluster 4 (S45-S48)', sections: ['S45', 'S46', 'S47', 'S48'] }
     ],
     'cse_iot': [
-      { id: 'g1', label: 'Row 1 (Sections S03 - S04)', sections: ['S03', 'S04'] }
+      { id: 'c1', name: 'Cluster 1', label: 'Cluster 1 (S03-S04)', sections: ['S03', 'S04'] }
     ],
     'eee': [
-      { id: 'g1', label: 'Row 1 (Sections S01 - S02)', sections: ['S01', 'S02'] }
+      { id: 'c1', name: 'Cluster 1', label: 'Cluster 1 (S01-S02)', sections: ['S01', 'S02'] }
     ],
     'ce': [
-      { id: 'g1', label: 'Row 1 (Section S31)', sections: ['S31(CE-S01)'] }
+      { id: 'c1', name: 'Cluster 1', label: 'Cluster 1 (S31)', sections: ['S31(CE-S01)'] }
     ],
     'me': [
-      { id: 'g1', label: 'Row 1 (Section S31)', sections: ['S31(ME-S01)'] }
+      { id: 'c1', name: 'Cluster 1', label: 'Cluster 1 (S31)', sections: ['S31(ME-S01)'] }
     ],
     'trimester_dayscholars': [
-      { id: 'g1', label: 'Row 1 (Sections S51 - S54)', sections: ['S51', 'S52', 'S53', 'S54'] }
+      { id: 'c1', name: 'Cluster 1', label: 'Cluster 1 (S51-S54)', sections: ['S51', 'S52', 'S53', 'S54'] }
     ],
     'trimester_hostelers': [
-      { id: 'g1', label: 'Row 1 (Sections S63 - S66)', sections: ['S63', 'S64', 'S65', 'S66'] }
+      { id: 'c1', name: 'Cluster 1', label: 'Cluster 1 (S63-S66)', sections: ['S63', 'S64', 'S65', 'S66'] }
     ]
   };
 
@@ -86,11 +87,13 @@ document.addEventListener('DOMContentLoaded', () => {
   let selectedBranch = null;
   let currentSubjectIndex = 0;
   let priorities = loadPriorities();
+  
+  // Selected Cluster Filter State: { [branchKey]: [clusterId1, clusterId2, ...] }
+  let activeClustersState = loadClusterState();
 
   init();
 
   function init() {
-    // Register Service Worker for PWA
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
         navigator.serviceWorker.register('./sw.js').then(reg => {
@@ -155,43 +158,82 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
+  function loadClusterState() {
+    try {
+      const stored = localStorage.getItem('klef_active_clusters_v1');
+      return stored ? JSON.parse(stored) : {};
+    } catch (e) {
+      console.error(e);
+      return {};
+    }
+  }
+
+  function saveClusterState() {
+    try {
+      localStorage.setItem('klef_active_clusters_v1', JSON.stringify(activeClustersState));
+    } catch (e) {
+      console.error(e);
+    }
+  }
+
   function getBranchPriorities(branchKey) {
     if (!priorities[branchKey]) priorities[branchKey] = {};
     return priorities[branchKey];
   }
 
-  // Find which Row-Group a section belongs to
-  function findSectionGroup(branchKey, sectionCode) {
-    const groups = BRANCH_GROUPS[branchKey] || [];
-    return groups.find(g => g.sections.includes(sectionCode)) || null;
+  function findSectionCluster(branchKey, sectionCode) {
+    const clusters = BRANCH_CLUSTERS[branchKey] || [];
+    return clusters.find(c => c.sections.includes(sectionCode)) || null;
   }
 
-  // Get currently locked group for a branch based on selected priorities
-  function getActiveLockedGroup(branchKey) {
-    const branchPrio = getBranchPriorities(branchKey);
-    for (const cCode in branchPrio) {
-      const list = branchPrio[cCode];
-      if (list && list.length > 0) {
-        const firstSec = list[0].section;
-        const grp = findSectionGroup(branchKey, firstSec);
-        if (grp) return grp;
-      }
+  // Get list of active cluster IDs for current branch (defaults to all clusters selected)
+  function getActiveClusterIds(branchKey) {
+    const clusters = BRANCH_CLUSTERS[branchKey] || [];
+    if (!activeClustersState[branchKey] || activeClustersState[branchKey].length === 0) {
+      activeClustersState[branchKey] = clusters.map(c => c.id);
     }
-    return null;
+    return activeClustersState[branchKey];
   }
 
-  // Extract unique courses and available section options for a branch (filtered by locked group if active)
+  function toggleCluster(branchKey, clusterId) {
+    const clusters = BRANCH_CLUSTERS[branchKey] || [];
+    let currentActive = getActiveClusterIds(branchKey);
+
+    if (currentActive.includes(clusterId)) {
+      // Don't allow unchecking if it's the last remaining cluster
+      if (currentActive.length > 1) {
+        currentActive = currentActive.filter(id => id !== clusterId);
+      }
+    } else {
+      currentActive.push(clusterId);
+    }
+
+    activeClustersState[branchKey] = currentActive;
+    saveClusterState();
+    renderSubjectStep();
+  }
+
+  // Extract unique courses and options for a branch filtered by ACTIVE clusters
   function getBranchCourses(branchKey) {
     const branchData = REGISTRATION_DATA[branchKey];
     if (!branchData) return [];
 
-    const lockedGrp = getActiveLockedGroup(branchKey);
+    const activeClusterIds = getActiveClusterIds(branchKey);
+    const clusters = BRANCH_CLUSTERS[branchKey] || [];
+    
+    // Get all valid sections belonging to the selected active clusters
+    const activeSections = [];
+    clusters.forEach(c => {
+      if (activeClusterIds.includes(c.id)) {
+        activeSections.push(...c.sections);
+      }
+    });
+
     const map = {};
 
     for (const [sectionCode, sectionCourses] of Object.entries(branchData)) {
-      // If a row-group is locked, only include sections from that row-group!
-      if (lockedGrp && !lockedGrp.sections.includes(sectionCode)) {
-        continue;
+      if (!activeSections.includes(sectionCode)) {
+        continue; // skip sections not in active clusters
       }
 
       for (const [courseCode, courseObj] of Object.entries(sectionCourses)) {
@@ -289,7 +331,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const course = courses[currentSubjectIndex];
     const branchPrio = getBranchPriorities(selectedBranch);
-    const lockedGrp = getActiveLockedGroup(selectedBranch);
 
     let completedCount = 0;
     courses.forEach(c => {
@@ -311,25 +352,8 @@ document.addEventListener('DOMContentLoaded', () => {
     subjectTitle.textContent = course.course_name;
     subjectSearchInput.value = '';
 
-    // Render Row-Group Lock Badge if locked
-    let helpBanner = document.getElementById('group-lock-banner');
-    if (!helpBanner) {
-      helpBanner = document.createElement('div');
-      helpBanner.id = 'group-lock-banner';
-      helpBanner.className = 'group-lock-banner';
-      subjectCodeTag.parentNode.insertBefore(helpBanner, subjectSearchInput.parentNode);
-    }
-
-    if (lockedGrp) {
-      helpBanner.style.display = 'flex';
-      helpBanner.innerHTML = `
-        <span>🔒 Locked to <strong>${lockedGrp.label}</strong> (Choices must be from this row)</span>
-        <button id="unlock-grp-btn" class="btn-unlock-grp">Unlock / Reset</button>
-      `;
-      document.getElementById('unlock-grp-btn').addEventListener('click', handleClearAllBranchPriorities);
-    } else {
-      helpBanner.style.display = 'none';
-    }
+    // Render Cluster Filter Pills
+    renderClusterPills();
 
     renderFacultyOptions();
 
@@ -346,12 +370,23 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  function handleClearAllBranchPriorities() {
-    if (confirm('Reset choices and unlock all PDF row options for this branch?')) {
-      priorities[selectedBranch] = {};
-      savePriorities();
-      renderSubjectStep();
-    }
+  function renderClusterPills() {
+    clusterPillsList.innerHTML = '';
+    const clusters = BRANCH_CLUSTERS[selectedBranch] || [];
+    const activeIds = getActiveClusterIds(selectedBranch);
+
+    clusters.forEach(c => {
+      const isActive = activeIds.includes(c.id);
+      const pill = document.createElement('div');
+      pill.className = `cluster-pill ${isActive ? 'active' : ''}`;
+      pill.textContent = `${isActive ? '✓ ' : ''}${c.label}`;
+
+      pill.addEventListener('click', () => {
+        toggleCluster(selectedBranch, c.id);
+      });
+
+      clusterPillsList.appendChild(pill);
+    });
   }
 
   function renderSubjectTabs(courses) {
@@ -388,7 +423,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const branchPrio = getBranchPriorities(selectedBranch);
     const coursePrio = branchPrio[course.course_code] || [];
-    const lockedGrp = getActiveLockedGroup(selectedBranch);
 
     const term = filterTerm.toLowerCase().trim();
     const filtered = course.options.filter(opt => {
@@ -399,7 +433,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     if (filtered.length === 0) {
-      facultyOptionsList.innerHTML = `<div class="empty-state">No matching faculty options found in this row.</div>`;
+      facultyOptionsList.innerHTML = `<div class="empty-state">No matching faculty options found in selected clusters.</div>`;
       return;
     }
 
@@ -409,6 +443,8 @@ document.addEventListener('DOMContentLoaded', () => {
       );
       const isSelected = prioIndex !== -1;
       const rank = isSelected ? prioIndex + 1 : null;
+      const clusterObj = findSectionCluster(selectedBranch, opt.section);
+      const clusterName = clusterObj ? clusterObj.name : '';
 
       const card = document.createElement('div');
       card.className = `faculty-option-card ${isSelected ? 'selected' : ''}`;
@@ -427,6 +463,7 @@ document.addEventListener('DOMContentLoaded', () => {
         <div class="faculty-main-info">
           <span class="fac-name">${opt.faculty_name}</span>
           <div class="fac-meta-line">
+            ${clusterName ? `<span class="cluster-badge">${clusterName}</span>` : ''}
             <span class="sec-badge">Sec ${opt.section}</span>
             <span>ID: ${opt.faculty_id}</span>
           </div>
@@ -435,13 +472,6 @@ document.addEventListener('DOMContentLoaded', () => {
       `;
 
       card.addEventListener('click', () => {
-        // Enforce that selections come from the same row-group!
-        const optionGrp = findSectionGroup(selectedBranch, opt.section);
-        if (lockedGrp && optionGrp && lockedGrp.id !== optionGrp.id && !isSelected) {
-          alert(`You must choose faculties from ${lockedGrp.label}.\nTo choose from another row, click "Unlock / Reset".`);
-          return;
-        }
-
         toggleOptionPriority(course.course_code, opt);
       });
 
@@ -459,10 +489,12 @@ document.addEventListener('DOMContentLoaded', () => {
     if (idx !== -1) {
       list.splice(idx, 1);
     } else {
+      const clusterObj = findSectionCluster(selectedBranch, opt.section);
       list.push({
         section: opt.section,
         faculty_name: opt.faculty_name,
-        faculty_id: opt.faculty_id
+        faculty_id: opt.faculty_id,
+        cluster_name: clusterObj ? clusterObj.name : ''
       });
     }
 
@@ -505,8 +537,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function renderSummaryScreen() {
     if (!selectedBranch) return;
 
-    const lockedGrp = getActiveLockedGroup(selectedBranch);
-    ticketBranchName.textContent = `Branch: ${BRANCH_TITLES[selectedBranch] || selectedBranch}${lockedGrp ? ' • ' + lockedGrp.label : ''}`;
+    ticketBranchName.textContent = `Branch: ${BRANCH_TITLES[selectedBranch] || selectedBranch}`;
     summarySubjectsContainer.innerHTML = '';
 
     const courses = getBranchCourses(selectedBranch);
@@ -530,13 +561,19 @@ document.addEventListener('DOMContentLoaded', () => {
           else if (rank === 2) badgeBg = 'var(--p2-bg)';
           else if (rank === 3) badgeBg = 'var(--p3-bg)';
 
+          const clusterObj = findSectionCluster(selectedBranch, p.section);
+          const cName = p.cluster_name || (clusterObj ? clusterObj.name : '');
+
           return `
             <div class="summary-p-row">
               <div style="display:flex; align-items:center; gap:8px;">
                 <span style="background:${badgeBg}; color:#fff; font-size:10px; font-weight:700; padding:2px 6px; border-radius:4px;">P${rank}</span>
                 <span style="font-weight:500;">${p.faculty_name} (${p.faculty_id})</span>
               </div>
-              <span class="sec-badge">${p.section}</span>
+              <div style="display:flex; align-items:center; gap:6px;">
+                ${cName ? `<span class="cluster-badge" style="font-size:10px;">${cName}</span>` : ''}
+                <span class="sec-badge">${p.section}</span>
+              </div>
             </div>
           `;
         }).join('');
