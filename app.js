@@ -1,6 +1,6 @@
 /**
  * KLEF Registration Assistant - Mobile-First Step-by-Step Wizard Logic
- * With Independent Priority Ranking per Cluster & Mandatory Selection Validation
+ * With Multi-Cluster Validation & Clean Ticket Formatting
  */
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -126,7 +126,7 @@ document.addEventListener('DOMContentLoaded', () => {
     prevStepBtn.addEventListener('click', handlePrevStep);
     nextStepBtn.addEventListener('click', handleNextStep);
     clearSubjectBtn.addEventListener('click', handleClearCurrentSubject);
-    navSummaryBtn.addEventListener('click', () => showScreen('summary'));
+    navSummaryBtn.addEventListener('click', tryShowSummaryScreen);
     changeBranchBtn.addEventListener('click', () => showScreen('branch'));
     if (summaryBottomBackBtn) summaryBottomBackBtn.addEventListener('click', () => showScreen('subject'));
 
@@ -338,7 +338,35 @@ document.addEventListener('DOMContentLoaded', () => {
     };
   }
 
-  // Count total subjects that have at least 1 priority selected in ALL active clusters
+  // Validate ALL subjects across active clusters before navigating to summary ticket
+  function validateAllSubjectsAcrossActiveClusters() {
+    const courses = getBranchCourses(selectedBranch);
+    for (let i = 0; i < courses.length; i++) {
+      const c = courses[i];
+      const check = checkSubjectClusterCompletion(selectedBranch, c.course_code);
+      if (!check.isComplete) {
+        return {
+          subjectIndex: i,
+          courseCode: c.course_code,
+          courseName: c.course_name,
+          missingClusters: check.missingClusters
+        };
+      }
+    }
+    return null; // All subjects complete across active clusters!
+  }
+
+  function tryShowSummaryScreen() {
+    const invalid = validateAllSubjectsAcrossActiveClusters();
+    if (invalid) {
+      currentSubjectIndex = invalid.subjectIndex;
+      showScreen('subject');
+      alert(`⚠️ In Subject ${invalid.subjectIndex + 1}: ${invalid.courseName} (${invalid.courseCode}), please select at least 1 faculty for ${invalid.missingClusters.join(', ')} (or uncheck the cluster pill at top).`);
+      return;
+    }
+    showScreen('summary');
+  }
+
   function getCompletedSubjectsCount(courses) {
     let count = 0;
     courses.forEach(c => {
@@ -562,7 +590,7 @@ document.addEventListener('DOMContentLoaded', () => {
       currentSubjectIndex++;
       renderSubjectStep();
     } else {
-      showScreen('summary');
+      tryShowSummaryScreen();
     }
   }
 
@@ -597,6 +625,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const courses = getBranchCourses(selectedBranch);
     const branchPrio = getBranchPriorities(selectedBranch);
     const clusters = BRANCH_CLUSTERS[selectedBranch] || [];
+    const activeIds = getActiveClusterIds(selectedBranch);
 
     courses.forEach((course, idx) => {
       const code = course.course_code;
@@ -609,6 +638,9 @@ document.addEventListener('DOMContentLoaded', () => {
       let hasAnySelections = false;
 
       clusters.forEach(c => {
+        // Only render active clusters in ticket
+        if (!activeIds.includes(c.id)) return;
+
         const clusterList = coursePrioMap[c.id] || [];
         if (clusterList.length > 0) {
           hasAnySelections = true;
@@ -634,7 +666,7 @@ document.addEventListener('DOMContentLoaded', () => {
           clustersHtml += `
             <div style="margin-top:8px;">
               <div style="font-size:11px; font-weight:700; color:var(--text-muted); margin-bottom:4px; text-transform:uppercase; letter-spacing:0.5px;">
-                📍 ${c.name} (${c.label})
+                📍 ${c.label}
               </div>
               ${rowsHtml}
             </div>
