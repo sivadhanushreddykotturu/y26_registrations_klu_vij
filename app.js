@@ -1,6 +1,6 @@
 /**
  * KLEF Registration Assistant - Mobile-First Step-by-Step Wizard Logic
- * With Multi-Cluster (Row) Selection & Filtering
+ * With Independent Priority Ranking per Cluster/Row
  */
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -86,9 +86,11 @@ document.addEventListener('DOMContentLoaded', () => {
   let currentScreen = 'branch';
   let selectedBranch = null;
   let currentSubjectIndex = 0;
+  
+  // priorities structure: { [branchKey]: { [courseCode]: { [clusterId]: [ { section, faculty_name, faculty_id } ] } } }
   let priorities = loadPriorities();
   
-  // Selected Cluster Filter State: { [branchKey]: [clusterId1, clusterId2, ...] }
+  // Active Cluster Filter State: { [branchKey]: [clusterId1, clusterId2, ...] }
   let activeClustersState = loadClusterState();
 
   init();
@@ -142,7 +144,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function loadPriorities() {
     try {
-      const stored = localStorage.getItem('klef_registration_priorities_v1');
+      const stored = localStorage.getItem('klef_registration_priorities_v2');
       return stored ? JSON.parse(stored) : {};
     } catch (e) {
       console.error(e);
@@ -152,7 +154,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function savePriorities() {
     try {
-      localStorage.setItem('klef_registration_priorities_v1', JSON.stringify(priorities));
+      localStorage.setItem('klef_registration_priorities_v2', JSON.stringify(priorities));
     } catch (e) {
       console.error(e);
     }
@@ -186,7 +188,6 @@ document.addEventListener('DOMContentLoaded', () => {
     return clusters.find(c => c.sections.includes(sectionCode)) || null;
   }
 
-  // Get list of active cluster IDs for current branch (defaults to all clusters selected)
   function getActiveClusterIds(branchKey) {
     const clusters = BRANCH_CLUSTERS[branchKey] || [];
     if (!activeClustersState[branchKey] || activeClustersState[branchKey].length === 0) {
@@ -200,7 +201,6 @@ document.addEventListener('DOMContentLoaded', () => {
     let currentActive = getActiveClusterIds(branchKey);
 
     if (currentActive.includes(clusterId)) {
-      // Don't allow unchecking if it's the last remaining cluster
       if (currentActive.length > 1) {
         currentActive = currentActive.filter(id => id !== clusterId);
       }
@@ -213,7 +213,6 @@ document.addEventListener('DOMContentLoaded', () => {
     renderSubjectStep();
   }
 
-  // Extract unique courses and options for a branch filtered by ACTIVE clusters
   function getBranchCourses(branchKey) {
     const branchData = REGISTRATION_DATA[branchKey];
     if (!branchData) return [];
@@ -221,7 +220,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const activeClusterIds = getActiveClusterIds(branchKey);
     const clusters = BRANCH_CLUSTERS[branchKey] || [];
     
-    // Get all valid sections belonging to the selected active clusters
     const activeSections = [];
     clusters.forEach(c => {
       if (activeClusterIds.includes(c.id)) {
@@ -233,7 +231,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     for (const [sectionCode, sectionCourses] of Object.entries(branchData)) {
       if (!activeSections.includes(sectionCode)) {
-        continue; // skip sections not in active clusters
+        continue;
       }
 
       for (const [courseCode, courseObj] of Object.entries(sectionCourses)) {
@@ -318,6 +316,26 @@ document.addEventListener('DOMContentLoaded', () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
+  // Count total subjects that have at least 1 priority selected in any cluster
+  function getCompletedSubjectsCount(courses) {
+    const branchPrio = getBranchPriorities(selectedBranch);
+    let count = 0;
+
+    courses.forEach(c => {
+      const cPrioMap = branchPrio[c.course_code] || {};
+      let hasSelections = false;
+      for (const clId in cPrioMap) {
+        if (cPrioMap[clId] && cPrioMap[clId].length > 0) {
+          hasSelections = true;
+          break;
+        }
+      }
+      if (hasSelections) count++;
+    });
+
+    return count;
+  }
+
   function renderSubjectStep() {
     if (!selectedBranch) return;
 
@@ -330,15 +348,8 @@ document.addEventListener('DOMContentLoaded', () => {
     localStorage.setItem('klef_current_subject_index', currentSubjectIndex.toString());
 
     const course = courses[currentSubjectIndex];
-    const branchPrio = getBranchPriorities(selectedBranch);
 
-    let completedCount = 0;
-    courses.forEach(c => {
-      if ((branchPrio[c.course_code] || []).length > 0) {
-        completedCount++;
-      }
-    });
-
+    const completedCount = getCompletedSubjectsCount(courses);
     const totalCourses = courses.length;
     const percent = Math.round((completedCount / totalCourses) * 100);
 
@@ -352,9 +363,7 @@ document.addEventListener('DOMContentLoaded', () => {
     subjectTitle.textContent = course.course_name;
     subjectSearchInput.value = '';
 
-    // Render Cluster Filter Pills
     renderClusterPills();
-
     renderFacultyOptions();
 
     if (currentSubjectIndex === 0) {
@@ -396,7 +405,15 @@ document.addEventListener('DOMContentLoaded', () => {
     courses.forEach((c, idx) => {
       const tab = document.createElement('div');
       const isSelected = idx === currentSubjectIndex;
-      const hasPriorities = (branchPrio[c.course_code] || []).length > 0;
+      
+      const cPrioMap = branchPrio[c.course_code] || {};
+      let hasPriorities = false;
+      for (const clId in cPrioMap) {
+        if (cPrioMap[clId] && cPrioMap[clId].length > 0) {
+          hasPriorities = true;
+          break;
+        }
+      }
 
       let cls = 'tab-pill';
       if (isSelected) cls += ' active';
@@ -422,7 +439,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!course) return;
 
     const branchPrio = getBranchPriorities(selectedBranch);
-    const coursePrio = branchPrio[course.course_code] || [];
+    const coursePrioMap = branchPrio[course.course_code] || {};
 
     const term = filterTerm.toLowerCase().trim();
     const filtered = course.options.filter(opt => {
@@ -438,13 +455,16 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     filtered.forEach(opt => {
-      const prioIndex = coursePrio.findIndex(
+      const clusterObj = findSectionCluster(selectedBranch, opt.section);
+      const clusterId = clusterObj ? clusterObj.id : 'c1';
+      const clusterName = clusterObj ? clusterObj.name : '';
+
+      const clusterPrioList = coursePrioMap[clusterId] || [];
+      const prioIndex = clusterPrioList.findIndex(
         p => p.section === opt.section && p.faculty_id === opt.faculty_id
       );
       const isSelected = prioIndex !== -1;
       const rank = isSelected ? prioIndex + 1 : null;
-      const clusterObj = findSectionCluster(selectedBranch, opt.section);
-      const clusterName = clusterObj ? clusterObj.name : '';
 
       const card = document.createElement('div');
       card.className = `faculty-option-card ${isSelected ? 'selected' : ''}`;
@@ -472,18 +492,20 @@ document.addEventListener('DOMContentLoaded', () => {
       `;
 
       card.addEventListener('click', () => {
-        toggleOptionPriority(course.course_code, opt);
+        toggleOptionPriorityInCluster(course.course_code, clusterId, opt);
       });
 
       facultyOptionsList.appendChild(card);
     });
   }
 
-  function toggleOptionPriority(courseCode, opt) {
+  // Toggle option priority independently within its specific Cluster
+  function toggleOptionPriorityInCluster(courseCode, clusterId, opt) {
     const branchPrio = getBranchPriorities(selectedBranch);
-    if (!branchPrio[courseCode]) branchPrio[courseCode] = [];
+    if (!branchPrio[courseCode]) branchPrio[courseCode] = {};
+    if (!branchPrio[courseCode][clusterId]) branchPrio[courseCode][clusterId] = [];
 
-    const list = branchPrio[courseCode];
+    const list = branchPrio[courseCode][clusterId];
     const idx = list.findIndex(p => p.section === opt.section && p.faculty_id === opt.faculty_id);
 
     if (idx !== -1) {
@@ -542,41 +564,54 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const courses = getBranchCourses(selectedBranch);
     const branchPrio = getBranchPriorities(selectedBranch);
+    const clusters = BRANCH_CLUSTERS[selectedBranch] || [];
 
     courses.forEach((course, idx) => {
       const code = course.course_code;
-      const prios = branchPrio[code] || [];
+      const coursePrioMap = branchPrio[code] || {};
 
       const block = document.createElement('div');
       block.className = 'summary-subject-block';
 
-      let rowsHtml = '';
-      if (prios.length === 0) {
-        rowsHtml = `<div style="font-size:12px; color:var(--text-muted); font-style:italic;">No priorities selected</div>`;
-      } else {
-        rowsHtml = prios.map((p, pIdx) => {
-          const rank = pIdx + 1;
-          let badgeBg = 'var(--p-other-bg)';
-          if (rank === 1) badgeBg = 'var(--p1-bg)';
-          else if (rank === 2) badgeBg = 'var(--p2-bg)';
-          else if (rank === 3) badgeBg = 'var(--p3-bg)';
+      let clustersHtml = '';
+      let hasAnySelections = false;
 
-          const clusterObj = findSectionCluster(selectedBranch, p.section);
-          const cName = p.cluster_name || (clusterObj ? clusterObj.name : '');
+      clusters.forEach(c => {
+        const clusterList = coursePrioMap[c.id] || [];
+        if (clusterList.length > 0) {
+          hasAnySelections = true;
 
-          return `
-            <div class="summary-p-row">
-              <div style="display:flex; align-items:center; gap:8px;">
-                <span style="background:${badgeBg}; color:#fff; font-size:10px; font-weight:700; padding:2px 6px; border-radius:4px;">P${rank}</span>
-                <span style="font-weight:500;">${p.faculty_name} (${p.faculty_id})</span>
-              </div>
-              <div style="display:flex; align-items:center; gap:6px;">
-                ${cName ? `<span class="cluster-badge" style="font-size:10px;">${cName}</span>` : ''}
+          const rowsHtml = clusterList.map((p, pIdx) => {
+            const rank = pIdx + 1;
+            let badgeBg = 'var(--p-other-bg)';
+            if (rank === 1) badgeBg = 'var(--p1-bg)';
+            else if (rank === 2) badgeBg = 'var(--p2-bg)';
+            else if (rank === 3) badgeBg = 'var(--p3-bg)';
+
+            return `
+              <div class="summary-p-row">
+                <div style="display:flex; align-items:center; gap:8px;">
+                  <span style="background:${badgeBg}; color:#fff; font-size:10px; font-weight:700; padding:2px 6px; border-radius:4px;">P${rank}</span>
+                  <span style="font-weight:500;">${p.faculty_name} (${p.faculty_id})</span>
+                </div>
                 <span class="sec-badge">${p.section}</span>
               </div>
+            `;
+          }).join('');
+
+          clustersHtml += `
+            <div style="margin-top:8px;">
+              <div style="font-size:11px; font-weight:700; color:var(--text-muted); margin-bottom:4px; text-transform:uppercase; letter-spacing:0.5px;">
+                📍 ${c.name} (${c.label})
+              </div>
+              ${rowsHtml}
             </div>
           `;
-        }).join('');
+        }
+      });
+
+      if (!hasAnySelections) {
+        clustersHtml = `<div style="font-size:12px; color:var(--text-muted); font-style:italic;">No priorities selected</div>`;
       }
 
       block.innerHTML = `
@@ -585,7 +620,7 @@ document.addEventListener('DOMContentLoaded', () => {
           <button class="btn-edit-subj" data-index="${idx}">Edit</button>
         </div>
         <div>
-          ${rowsHtml}
+          ${clustersHtml}
         </div>
       `;
 
