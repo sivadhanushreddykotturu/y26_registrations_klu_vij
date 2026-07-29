@@ -1,5 +1,6 @@
 /**
  * KLEF Registration Assistant - Mobile-First Step-by-Step Wizard Logic
+ * With Row-Group Constraint Enforcement
  */
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -34,7 +35,41 @@ document.addEventListener('DOMContentLoaded', () => {
   const changeBranchBtn = document.getElementById('change-branch-btn');
   const summaryBottomBackBtn = document.getElementById('summary-bottom-back-btn');
 
-  // Branch Labels
+  // Branch Row-Group Definitions matching PDF Option Form Rows
+  const BRANCH_GROUPS = {
+    'cse_ece_dayscholars': [
+      { id: 'g1', label: 'Row 1 (Sections S01 - S04)', sections: ['S01', 'S02', 'S03', 'S04'] },
+      { id: 'g2', label: 'Row 2 (Sections S05 - S08)', sections: ['S05', 'S06', 'S07', 'S08'] },
+      { id: 'g3', label: 'Row 3 (Sections S09 - S12)', sections: ['S09', 'S10', 'S11', 'S12'] },
+      { id: 'g4', label: 'Row 4 [FLNP] (Sections S13 - S16)', sections: ['S13', 'S14', 'S15', 'S16'] },
+      { id: 'g5', label: 'Row 5 [FLNP] (Sections S17 - S20)', sections: ['S17', 'S18', 'S19', 'S20'] }
+    ],
+    'cse_ece_hostelers': [
+      { id: 'g1', label: 'Row 1 (Sections S33 - S36)', sections: ['S33', 'S34', 'S35', 'S36'] },
+      { id: 'g2', label: 'Row 2 (Sections S37 - S40)', sections: ['S37', 'S38', 'S39', 'S40'] },
+      { id: 'g3', label: 'Row 3 [FLNP] (Sections S41 - S44)', sections: ['S41', 'S42', 'S43', 'S44'] },
+      { id: 'g4', label: 'Row 4 (Sections S45 - S48)', sections: ['S45', 'S46', 'S47', 'S48'] }
+    ],
+    'cse_iot': [
+      { id: 'g1', label: 'Row 1 (Sections S03 - S04)', sections: ['S03', 'S04'] }
+    ],
+    'eee': [
+      { id: 'g1', label: 'Row 1 (Sections S01 - S02)', sections: ['S01', 'S02'] }
+    ],
+    'ce': [
+      { id: 'g1', label: 'Row 1 (Section S31)', sections: ['S31(CE-S01)'] }
+    ],
+    'me': [
+      { id: 'g1', label: 'Row 1 (Section S31)', sections: ['S31(ME-S01)'] }
+    ],
+    'trimester_dayscholars': [
+      { id: 'g1', label: 'Row 1 (Sections S51 - S54)', sections: ['S51', 'S52', 'S53', 'S54'] }
+    ],
+    'trimester_hostelers': [
+      { id: 'g1', label: 'Row 1 (Sections S63 - S66)', sections: ['S63', 'S64', 'S65', 'S66'] }
+    ]
+  };
+
   const BRANCH_TITLES = {
     'cse_ece_dayscholars': 'CSE, CS&IT, AI&DS, ECE (Dayscholars)',
     'cse_ece_hostelers': 'CSE, CS&IT, AI&DS, ECE (Hostelers)',
@@ -47,7 +82,7 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 
   // State Variables
-  let currentScreen = 'branch'; // 'branch', 'subject', 'summary'
+  let currentScreen = 'branch';
   let selectedBranch = null;
   let currentSubjectIndex = 0;
   let priorities = loadPriorities();
@@ -64,13 +99,11 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     }
 
-    // Restore saved branch
     const savedBranch = localStorage.getItem('klef_selected_branch');
     if (savedBranch && REGISTRATION_DATA[savedBranch]) {
       selectedBranch = savedBranch;
     }
 
-    // Restore saved screen & step index
     const savedScreen = localStorage.getItem('klef_current_screen');
     const savedIndex = parseInt(localStorage.getItem('klef_current_subject_index'), 10);
 
@@ -78,7 +111,6 @@ document.addEventListener('DOMContentLoaded', () => {
       highlightSelectedBranchCard();
     }
 
-    // Attach Branch Card Event Listeners
     document.querySelectorAll('.branch-card').forEach(card => {
       card.addEventListener('click', () => {
         const b = card.dataset.branch;
@@ -86,7 +118,6 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     });
 
-    // Navigation Buttons
     prevStepBtn.addEventListener('click', handlePrevStep);
     nextStepBtn.addEventListener('click', handleNextStep);
     clearSubjectBtn.addEventListener('click', handleClearCurrentSubject);
@@ -94,12 +125,10 @@ document.addEventListener('DOMContentLoaded', () => {
     changeBranchBtn.addEventListener('click', () => showScreen('branch'));
     if (summaryBottomBackBtn) summaryBottomBackBtn.addEventListener('click', () => showScreen('subject'));
 
-    // Subject Search Listener
     subjectSearchInput.addEventListener('input', (e) => {
       renderFacultyOptions(e.target.value);
     });
 
-    // Restore user position or start at branch
     if (savedBranch && savedScreen) {
       if (!isNaN(savedIndex)) currentSubjectIndex = savedIndex;
       showScreen(savedScreen);
@@ -131,15 +160,43 @@ document.addEventListener('DOMContentLoaded', () => {
     return priorities[branchKey];
   }
 
+  // Find which Row-Group a section belongs to
+  function findSectionGroup(branchKey, sectionCode) {
+    const groups = BRANCH_GROUPS[branchKey] || [];
+    return groups.find(g => g.sections.includes(sectionCode)) || null;
+  }
+
+  // Get currently locked group for a branch based on selected priorities
+  function getActiveLockedGroup(branchKey) {
+    const branchPrio = getBranchPriorities(branchKey);
+    for (const cCode in branchPrio) {
+      const list = branchPrio[cCode];
+      if (list && list.length > 0) {
+        const firstSec = list[0].section;
+        const grp = findSectionGroup(branchKey, firstSec);
+        if (grp) return grp;
+      }
+    }
+    return null;
+  }
+
+  // Extract unique courses and available section options for a branch (filtered by locked group if active)
   function getBranchCourses(branchKey) {
     const branchData = REGISTRATION_DATA[branchKey];
     if (!branchData) return [];
 
+    const lockedGrp = getActiveLockedGroup(branchKey);
     const map = {};
-    for (const [secCode, secCourses] of Object.entries(branchData)) {
-      for (const [cCode, cObj] of Object.entries(secCourses)) {
-        const code = cObj.course_code || cCode;
-        const name = cObj.course_name;
+
+    for (const [sectionCode, sectionCourses] of Object.entries(branchData)) {
+      // If a row-group is locked, only include sections from that row-group!
+      if (lockedGrp && !lockedGrp.sections.includes(sectionCode)) {
+        continue;
+      }
+
+      for (const [courseCode, courseObj] of Object.entries(sectionCourses)) {
+        const code = courseObj.course_code || courseCode;
+        const name = courseObj.course_name;
 
         if (!map[code]) {
           map[code] = {
@@ -150,13 +207,13 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         const exists = map[code].options.find(
-          o => o.section === secCode && o.faculty_id === cObj.faculty_id
+          o => o.section === sectionCode && o.faculty_id === courseObj.faculty_id
         );
         if (!exists) {
           map[code].options.push({
-            section: secCode,
-            faculty_name: cObj.faculty_name,
-            faculty_id: cObj.faculty_id
+            section: sectionCode,
+            faculty_name: courseObj.faculty_name,
+            faculty_id: courseObj.faculty_id
           });
         }
       }
@@ -232,6 +289,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const course = courses[currentSubjectIndex];
     const branchPrio = getBranchPriorities(selectedBranch);
+    const lockedGrp = getActiveLockedGroup(selectedBranch);
 
     let completedCount = 0;
     courses.forEach(c => {
@@ -253,6 +311,26 @@ document.addEventListener('DOMContentLoaded', () => {
     subjectTitle.textContent = course.course_name;
     subjectSearchInput.value = '';
 
+    // Render Row-Group Lock Badge if locked
+    let helpBanner = document.getElementById('group-lock-banner');
+    if (!helpBanner) {
+      helpBanner = document.createElement('div');
+      helpBanner.id = 'group-lock-banner';
+      helpBanner.className = 'group-lock-banner';
+      subjectCodeTag.parentNode.insertBefore(helpBanner, subjectSearchInput.parentNode);
+    }
+
+    if (lockedGrp) {
+      helpBanner.style.display = 'flex';
+      helpBanner.innerHTML = `
+        <span>🔒 Locked to <strong>${lockedGrp.label}</strong> (Choices must be from this row)</span>
+        <button id="unlock-grp-btn" class="btn-unlock-grp">Unlock / Reset</button>
+      `;
+      document.getElementById('unlock-grp-btn').addEventListener('click', handleClearAllBranchPriorities);
+    } else {
+      helpBanner.style.display = 'none';
+    }
+
     renderFacultyOptions();
 
     if (currentSubjectIndex === 0) {
@@ -265,6 +343,14 @@ document.addEventListener('DOMContentLoaded', () => {
       nextStepBtn.textContent = 'Finish & View Ticket →';
     } else {
       nextStepBtn.textContent = 'Next Subject →';
+    }
+  }
+
+  function handleClearAllBranchPriorities() {
+    if (confirm('Reset choices and unlock all PDF row options for this branch?')) {
+      priorities[selectedBranch] = {};
+      savePriorities();
+      renderSubjectStep();
     }
   }
 
@@ -302,6 +388,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const branchPrio = getBranchPriorities(selectedBranch);
     const coursePrio = branchPrio[course.course_code] || [];
+    const lockedGrp = getActiveLockedGroup(selectedBranch);
 
     const term = filterTerm.toLowerCase().trim();
     const filtered = course.options.filter(opt => {
@@ -312,7 +399,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     if (filtered.length === 0) {
-      facultyOptionsList.innerHTML = `<div class="empty-state">No matching faculty options found.</div>`;
+      facultyOptionsList.innerHTML = `<div class="empty-state">No matching faculty options found in this row.</div>`;
       return;
     }
 
@@ -348,6 +435,13 @@ document.addEventListener('DOMContentLoaded', () => {
       `;
 
       card.addEventListener('click', () => {
+        // Enforce that selections come from the same row-group!
+        const optionGrp = findSectionGroup(selectedBranch, opt.section);
+        if (lockedGrp && optionGrp && lockedGrp.id !== optionGrp.id && !isSelected) {
+          alert(`You must choose faculties from ${lockedGrp.label}.\nTo choose from another row, click "Unlock / Reset".`);
+          return;
+        }
+
         toggleOptionPriority(course.course_code, opt);
       });
 
@@ -411,7 +505,8 @@ document.addEventListener('DOMContentLoaded', () => {
   function renderSummaryScreen() {
     if (!selectedBranch) return;
 
-    ticketBranchName.textContent = `Branch: ${BRANCH_TITLES[selectedBranch] || selectedBranch}`;
+    const lockedGrp = getActiveLockedGroup(selectedBranch);
+    ticketBranchName.textContent = `Branch: ${BRANCH_TITLES[selectedBranch] || selectedBranch}${lockedGrp ? ' • ' + lockedGrp.label : ''}`;
     summarySubjectsContainer.innerHTML = '';
 
     const courses = getBranchCourses(selectedBranch);
