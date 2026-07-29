@@ -32,14 +32,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const ticketBranchName = document.getElementById('ticket-branch-name');
   const summarySubjectsContainer = document.getElementById('summary-subjects-container');
   const changeBranchBtn = document.getElementById('change-branch-btn');
-  const exportImageBtn = document.getElementById('export-image-btn');
-  const copySummaryBtn = document.getElementById('copy-summary-btn');
-
-  // Modal Elements
-  const ticketModal = document.getElementById('ticket-modal');
-  const modalCloseBtn = document.getElementById('modal-close-btn');
-  const canvasContainer = document.getElementById('canvas-container');
-  const downloadLink = document.getElementById('download-link');
+  const summaryBottomBackBtn = document.getElementById('summary-bottom-back-btn');
 
   // Branch Labels
   const BRANCH_TITLES = {
@@ -66,10 +59,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
         navigator.serviceWorker.register('./sw.js').then(reg => {
-          console.log('PWA ServiceWorker registered with scope: ', reg.scope);
-        }).catch(err => {
-          console.error('ServiceWorker registration failed: ', err);
-        });
+          console.log('PWA ServiceWorker registered');
+        }).catch(err => console.error(err));
       });
     }
 
@@ -101,16 +92,7 @@ document.addEventListener('DOMContentLoaded', () => {
     clearSubjectBtn.addEventListener('click', handleClearCurrentSubject);
     navSummaryBtn.addEventListener('click', () => showScreen('summary'));
     changeBranchBtn.addEventListener('click', () => showScreen('branch'));
-
-    const ticketBackBtn = document.getElementById('ticket-back-btn');
-    const summaryBottomBackBtn = document.getElementById('summary-bottom-back-btn');
-    if (ticketBackBtn) ticketBackBtn.addEventListener('click', () => showScreen('subject'));
     if (summaryBottomBackBtn) summaryBottomBackBtn.addEventListener('click', () => showScreen('subject'));
-
-    // Export Action Listeners
-    exportImageBtn.addEventListener('click', openTicketModal);
-    copySummaryBtn.addEventListener('click', copyTextSummary);
-    modalCloseBtn.addEventListener('click', closeTicketModal);
 
     // Subject Search Listener
     subjectSearchInput.addEventListener('input', (e) => {
@@ -200,11 +182,9 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // Screen Switcher Logic with Navigation Persistence
   function showScreen(screenName) {
     currentScreen = screenName;
 
-    // Save screen position to localStorage
     localStorage.setItem('klef_current_screen', currentScreen);
     localStorage.setItem('klef_current_subject_index', currentSubjectIndex.toString());
 
@@ -239,7 +219,6 @@ document.addEventListener('DOMContentLoaded', () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
-  // Render Step 2: Subject Step View
   function renderSubjectStep() {
     if (!selectedBranch) return;
 
@@ -249,13 +228,11 @@ document.addEventListener('DOMContentLoaded', () => {
     if (currentSubjectIndex < 0) currentSubjectIndex = 0;
     if (currentSubjectIndex >= courses.length) currentSubjectIndex = courses.length - 1;
 
-    // Save active subject index position
     localStorage.setItem('klef_current_subject_index', currentSubjectIndex.toString());
 
     const course = courses[currentSubjectIndex];
     const branchPrio = getBranchPriorities(selectedBranch);
 
-    // Calculate ACTUAL Completion Percentage based on subjects with >= 1 priority selected
     let completedCount = 0;
     courses.forEach(c => {
       if ((branchPrio[c.course_code] || []).length > 0) {
@@ -270,18 +247,14 @@ document.addEventListener('DOMContentLoaded', () => {
     progressPercentText.textContent = `${completedCount}/${totalCourses} Completed (${percent}%)`;
     progressFill.style.width = `${percent}%`;
 
-    // Render Subject Tabs Navigation
     renderSubjectTabs(courses);
 
-    // Subject Card Header
     subjectCodeTag.textContent = course.course_code;
     subjectTitle.textContent = course.course_name;
     subjectSearchInput.value = '';
 
-    // Render Faculty Options
     renderFacultyOptions();
 
-    // Update Next/Back button text
     if (currentSubjectIndex === 0) {
       prevStepBtn.textContent = '← Branch';
     } else {
@@ -295,7 +268,6 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  // Render horizontal tabs for subjects
   function renderSubjectTabs(courses) {
     subjectTabsContainer.innerHTML = '';
     const branchPrio = getBranchPriorities(selectedBranch);
@@ -321,7 +293,6 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // Render Faculty Option Cards for current subject
   function renderFacultyOptions(filterTerm = '') {
     facultyOptionsList.innerHTML = '';
 
@@ -437,7 +408,6 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  // Render Step 3: Summary Ticket
   function renderSummaryScreen() {
     if (!selectedBranch) return;
 
@@ -494,161 +464,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
       summarySubjectsContainer.appendChild(block);
     });
-  }
-
-  // Copy Summary Text to Clipboard
-  function copyTextSummary() {
-    const courses = getBranchCourses(selectedBranch);
-    const branchPrio = getBranchPriorities(selectedBranch);
-
-    let textArr = [`=== KLEF Registration Selection (${BRANCH_TITLES[selectedBranch]}) ===\n`];
-    courses.forEach(c => {
-      const prios = branchPrio[c.course_code] || [];
-      textArr.push(`📚 ${c.course_name} (${c.course_code}):`);
-      if (prios.length === 0) {
-        textArr.push(`   - None selected`);
-      } else {
-        prios.forEach((p, idx) => {
-          textArr.push(`   P${idx + 1}: Section ${p.section} — ${p.faculty_name} (${p.faculty_id})`);
-        });
-      }
-      textArr.push('');
-    });
-
-    navigator.clipboard.writeText(textArr.join('\n')).then(() => {
-      alert('Copied registration summary to clipboard!');
-    }).catch(err => console.error(err));
-  }
-
-  // Canvas Image Ticket Exporter
-  function openTicketModal() {
-    generateTicketCanvas();
-    ticketModal.classList.add('active');
-  }
-
-  function closeTicketModal() {
-    ticketModal.classList.remove('active');
-  }
-
-  function generateTicketCanvas() {
-    canvasContainer.innerHTML = '';
-    const courses = getBranchCourses(selectedBranch);
-    const branchPrio = getBranchPriorities(selectedBranch);
-
-    const canvas = document.createElement('canvas');
-    const ctx = canvas.getContext('2d');
-
-    const width = 720;
-    let contentHeight = 220;
-    courses.forEach(c => {
-      const prios = branchPrio[c.course_code] || [];
-      contentHeight += 44 + Math.max(1, prios.length) * 32 + 16;
-    });
-
-    canvas.width = width * 2;
-    canvas.height = contentHeight * 2;
-    canvas.style.width = width + 'px';
-    canvas.style.height = contentHeight + 'px';
-
-    ctx.scale(2, 2);
-
-    // Background
-    ctx.fillStyle = '#0f0f11';
-    ctx.fillRect(0, 0, width, contentHeight);
-
-    // Header Box
-    ctx.fillStyle = '#18181c';
-    ctx.roundRect(24, 24, width - 48, 110, 14);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
-    ctx.lineWidth = 1;
-    ctx.stroke();
-
-    // Logo & Header text
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(44, 44, 36, 36);
-    ctx.font = 'bold 18px Inter, sans-serif';
-    ctx.fillStyle = '#09090b';
-    ctx.fillText('KL', 52, 69);
-
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '600 18px Inter, sans-serif';
-    ctx.fillText('KLEF Y26 Registration Ticket', 96, 56);
-
-    ctx.fillStyle = '#a1a1aa';
-    ctx.font = '13px Inter, sans-serif';
-    ctx.fillText(`Branch: ${BRANCH_TITLES[selectedBranch] || selectedBranch}`, 96, 80);
-    ctx.fillText(`Date Saved: ${new Date().toLocaleDateString()}`, 96, 100);
-
-    let currentY = 158;
-
-    courses.forEach(course => {
-      const prios = branchPrio[course.course_code] || [];
-      const rowHeight = 44 + Math.max(1, prios.length) * 32;
-
-      ctx.fillStyle = '#18181c';
-      ctx.roundRect(24, currentY, width - 48, rowHeight, 12);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
-      ctx.stroke();
-
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '600 15px Inter, sans-serif';
-      ctx.fillText(`${course.course_name}`, 44, currentY + 30);
-
-      ctx.fillStyle = '#71717a';
-      ctx.font = '500 12px monospace';
-      ctx.fillText(`${course.course_code}`, width - 110, currentY + 30);
-
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
-      ctx.beginPath();
-      ctx.moveTo(44, currentY + 42);
-      ctx.lineTo(width - 44, currentY + 42);
-      ctx.stroke();
-
-      let itemY = currentY + 66;
-
-      if (prios.length === 0) {
-        ctx.fillStyle = '#71717a';
-        ctx.font = '13px Inter, sans-serif';
-        ctx.fillText('No priorities selected', 44, itemY);
-      } else {
-        prios.forEach((p, idx) => {
-          const rank = idx + 1;
-          let badgeBg = '#52525b';
-          if (rank === 1) badgeBg = '#10b981';
-          else if (rank === 2) badgeBg = '#3b82f6';
-          else if (rank === 3) badgeBg = '#8b5cf6';
-
-          ctx.fillStyle = badgeBg;
-          ctx.roundRect(44, itemY - 14, 28, 20, 4);
-          ctx.fill();
-
-          ctx.fillStyle = '#ffffff';
-          ctx.font = 'bold 11px Inter, sans-serif';
-          ctx.fillText(`P${rank}`, 52, itemY);
-
-          ctx.fillStyle = '#f4f4f5';
-          ctx.font = '500 13px Inter, sans-serif';
-          ctx.fillText(`${p.faculty_name} (${p.faculty_id})`, 84, itemY);
-
-          ctx.fillStyle = 'rgba(255, 255, 255, 0.1)';
-          ctx.roundRect(width - 96, itemY - 14, 52, 20, 4);
-          ctx.fill();
-
-          ctx.fillStyle = '#ffffff';
-          ctx.font = 'bold 12px monospace';
-          ctx.fillText(`${p.section}`, width - 82, itemY);
-
-          itemY += 32;
-        });
-      }
-
-      currentY += rowHeight + 14;
-    });
-
-    canvasContainer.appendChild(canvas);
-    downloadLink.href = canvas.toDataURL('image/png');
   }
 
 });

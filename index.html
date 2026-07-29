@@ -157,14 +157,8 @@
           <!-- Dynamically filled by app.js -->
         </div>
 
-        <div style="display:flex; flex-direction:column; gap:10px; margin-top:20px;">
-          <button class="btn btn-primary" id="export-image-btn" style="width:100%;">
-            📸 Download Ticket Image (PNG)
-          </button>
-          <button class="btn" id="copy-summary-btn" style="width:100%;">
-            📋 Copy Text Summary
-          </button>
-          <button class="btn btn-outline" id="summary-bottom-back-btn" style="width:100%;">
+        <div style="margin-top:20px;">
+          <button class="btn btn-primary" id="summary-bottom-back-btn" style="width:100%;">
             ← Back to Subjects
           </button>
         </div>
@@ -181,24 +175,6 @@
       <button class="btn btn-primary" id="next-step-btn">Next Subject →</button>
     </div>
   </footer>
-
-  <!-- Canvas Image Ticket Modal -->
-  <div class="modal-backdrop" id="ticket-modal">
-    <div class="modal-content">
-      <div class="modal-header">
-        <h3 style="font-size:16px; font-weight:600;">Registration Ticket Image</h3>
-        <button id="modal-close-btn" style="background:none; border:none; color:#aaa; font-size:20px; cursor:pointer;">&times;</button>
-      </div>
-      <div class="modal-body">
-        <div id="canvas-container"></div>
-      </div>
-      <div class="modal-footer">
-        <a id="download-link" download="klef_registration_ticket.png" class="btn btn-primary">
-          Save Image to Photos
-        </a>
-      </div>
-    </div>
-  </div>
 
   <script src="data.js"></script>
   <script src="app.js"></script>
