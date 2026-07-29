@@ -349,6 +349,12 @@ body {
   font-weight: 700;
 }
 
+.cluster-pill.active.missing-selection {
+  border-color: #f59e0b;
+  background: rgba(245, 158, 11, 0.12);
+  color: #fef08a;
+}
+
 .cluster-badge {
   background: rgba(59, 130, 246, 0.15);
   color: #60a5fa;

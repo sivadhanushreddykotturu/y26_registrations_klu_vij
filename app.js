@@ -1,6 +1,6 @@
 /**
  * KLEF Registration Assistant - Mobile-First Step-by-Step Wizard Logic
- * With Independent Priority Ranking per Cluster/Row
+ * With Independent Priority Ranking per Cluster & Mandatory Selection Validation
  */
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -316,23 +316,35 @@ document.addEventListener('DOMContentLoaded', () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
-  // Count total subjects that have at least 1 priority selected in any cluster
-  function getCompletedSubjectsCount(courses) {
-    const branchPrio = getBranchPriorities(selectedBranch);
-    let count = 0;
+  // Check if every active selected cluster has at least 1 faculty selected for a course
+  function checkSubjectClusterCompletion(branchKey, courseCode) {
+    const activeIds = getActiveClusterIds(branchKey);
+    const branchPrio = getBranchPriorities(branchKey);
+    const coursePrioMap = branchPrio[courseCode] || {};
+    const clusters = BRANCH_CLUSTERS[branchKey] || [];
 
-    courses.forEach(c => {
-      const cPrioMap = branchPrio[c.course_code] || {};
-      let hasSelections = false;
-      for (const clId in cPrioMap) {
-        if (cPrioMap[clId] && cPrioMap[clId].length > 0) {
-          hasSelections = true;
-          break;
-        }
+    const missingClusters = [];
+    activeIds.forEach(clId => {
+      const list = coursePrioMap[clId] || [];
+      if (list.length === 0) {
+        const clusterObj = clusters.find(c => c.id === clId);
+        if (clusterObj) missingClusters.push(clusterObj.name);
       }
-      if (hasSelections) count++;
     });
 
+    return {
+      isComplete: missingClusters.length === 0,
+      missingClusters: missingClusters
+    };
+  }
+
+  // Count total subjects that have at least 1 priority selected in ALL active clusters
+  function getCompletedSubjectsCount(courses) {
+    let count = 0;
+    courses.forEach(c => {
+      const check = checkSubjectClusterCompletion(selectedBranch, c.course_code);
+      if (check.isComplete) count++;
+    });
     return count;
   }
 
@@ -383,12 +395,31 @@ document.addEventListener('DOMContentLoaded', () => {
     clusterPillsList.innerHTML = '';
     const clusters = BRANCH_CLUSTERS[selectedBranch] || [];
     const activeIds = getActiveClusterIds(selectedBranch);
+    const courses = getBranchCourses(selectedBranch);
+    const course = courses[currentSubjectIndex];
+    const courseCode = course ? course.course_code : '';
+    const branchPrio = getBranchPriorities(selectedBranch);
+    const coursePrioMap = branchPrio[courseCode] || {};
 
     clusters.forEach(c => {
       const isActive = activeIds.includes(c.id);
+      const list = coursePrioMap[c.id] || [];
+      const hasSelection = list.length > 0;
+
       const pill = document.createElement('div');
-      pill.className = `cluster-pill ${isActive ? 'active' : ''}`;
-      pill.textContent = `${isActive ? '✓ ' : ''}${c.label}`;
+      let pillCls = 'cluster-pill';
+      if (isActive) pillCls += ' active';
+      if (isActive && !hasSelection) pillCls += ' missing-selection';
+
+      pill.className = pillCls;
+      
+      let badgeInfo = '';
+      if (isActive) {
+        if (hasSelection) badgeInfo = ` (${list.length} selected)`;
+        else badgeInfo = ` (⚠️ Pick 1)`;
+      }
+
+      pill.textContent = `${isActive ? '✓ ' : ''}${c.name}${badgeInfo}`;
 
       pill.addEventListener('click', () => {
         toggleCluster(selectedBranch, c.id);
@@ -400,27 +431,19 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function renderSubjectTabs(courses) {
     subjectTabsContainer.innerHTML = '';
-    const branchPrio = getBranchPriorities(selectedBranch);
 
     courses.forEach((c, idx) => {
       const tab = document.createElement('div');
       const isSelected = idx === currentSubjectIndex;
-      
-      const cPrioMap = branchPrio[c.course_code] || {};
-      let hasPriorities = false;
-      for (const clId in cPrioMap) {
-        if (cPrioMap[clId] && cPrioMap[clId].length > 0) {
-          hasPriorities = true;
-          break;
-        }
-      }
+      const check = checkSubjectClusterCompletion(selectedBranch, c.course_code);
+      const isFullyComplete = check.isComplete;
 
       let cls = 'tab-pill';
       if (isSelected) cls += ' active';
-      if (hasPriorities) cls += ' completed';
+      if (isFullyComplete) cls += ' completed';
 
       tab.className = cls;
-      tab.textContent = `${hasPriorities ? '✓ ' : ''}${idx + 1}. ${c.course_code}`;
+      tab.textContent = `${isFullyComplete ? '✓ ' : ''}${idx + 1}. ${c.course_code}`;
 
       tab.addEventListener('click', () => {
         currentSubjectIndex = idx;
@@ -499,7 +522,6 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // Toggle option priority independently within its specific Cluster
   function toggleOptionPriorityInCluster(courseCode, clusterId, opt) {
     const branchPrio = getBranchPriorities(selectedBranch);
     if (!branchPrio[courseCode]) branchPrio[courseCode] = {};
@@ -526,6 +548,16 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function handleNextStep() {
     const courses = getBranchCourses(selectedBranch);
+    const course = courses[currentSubjectIndex];
+    if (course) {
+      const check = checkSubjectClusterCompletion(selectedBranch, course.course_code);
+      if (!check.isComplete) {
+        const missingText = check.missingClusters.join(', ');
+        alert(`Please select at least 1 faculty for ${missingText} before proceeding.\n(Or uncheck the cluster pill at top if you don't want to choose from that cluster).`);
+        return;
+      }
+    }
+
     if (currentSubjectIndex < courses.length - 1) {
       currentSubjectIndex++;
       renderSubjectStep();
