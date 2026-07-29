@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>KLEF First Year Registration Assistant | Y26 B.Tech</title>
+  
+  <!-- PWA Meta Tags & Manifest -->
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#0f0f11">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="apple-touch-icon" href="icon-192.png">
+
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- Top Navigation Bar -->
+  <header class="navbar">
+    <div class="brand">
+      <div class="brand-logo">KL</div>
+      <span class="brand-title">Registration Assistant</span>
+    </div>
+    <button class="btn btn-outline" id="nav-summary-btn" style="font-size:12px; padding:6px 12px;">
+      View Ticket
+    </button>
+  </header>
+
+  <!-- Wizard Body Container -->
+  <main class="wizard-container">
+
+    <!-- Progress Indicator Header (Visible during Subject Steps) -->
+    <div id="progress-wrapper" class="progress-bar-container" style="display:none;">
+      <div class="progress-header">
+        <span id="progress-step-text">Step 1 of 6</span>
+        <span id="progress-percent-text">0% Completed</span>
+      </div>
+      <div class="progress-track">
+        <div id="progress-fill" class="progress-fill"></div>
+      </div>
+    </div>
+
+    <!-- Subject Scrollable Tabs (Visible during Subject Steps) -->
+    <div id="subject-tabs-container" class="subject-tabs" style="display:none;">
+      <!-- Dynamically filled by app.js -->
+    </div>
+
+    <!-- SCREEN 1: Branch Selection -->
+    <section id="screen-branch" class="step-screen active">
+      <div class="hero-card">
+        <h1 class="hero-title">Select Your Branch</h1>
+        <p class="hero-subtitle">Choose your registration group to get started. You can select backup priorities for each course step-by-step.</p>
+      </div>
+
+      <div class="branch-grid">
+        <div class="branch-card" data-branch="cse_ece_dayscholars">
+          <div>
+            <div class="branch-card-name">CSE, CS&IT, AI&DS, ECE</div>
+            <div class="branch-card-sub">Dayscholars • Sem 1</div>
+          </div>
+          <div class="branch-icon">🏫</div>
+        </div>
+
+        <div class="branch-card" data-branch="cse_ece_hostelers">
+          <div>
+            <div class="branch-card-name">CSE, CS&IT, AI&DS, ECE</div>
+            <div class="branch-card-sub">Hostelers • Sem 1</div>
+          </div>
+          <div class="branch-icon">🏠</div>
+        </div>
+
+        <div class="branch-card" data-branch="cse_iot">
+          <div>
+            <div class="branch-card-name">CSE (IoT)</div>
+            <div class="branch-card-sub">All Students • Sem 1</div>
+          </div>
+          <div class="branch-icon">🌐</div>
+        </div>
+
+        <div class="branch-card" data-branch="eee">
+          <div>
+            <div class="branch-card-name">Electrical & Electronics (EEE)</div>
+            <div class="branch-card-sub">All Students • Sem 1</div>
+          </div>
+          <div class="branch-icon">⚡</div>
+        </div>
+
+        <div class="branch-card" data-branch="ce">
+          <div>
+            <div class="branch-card-name">Civil Engineering (CE)</div>
+            <div class="branch-card-sub">All Students • Sem 1</div>
+          </div>
+          <div class="branch-icon">🏗️</div>
+        </div>
+
+        <div class="branch-card" data-branch="me">
+          <div>
+            <div class="branch-card-name">Mechanical Engineering (ME)</div>
+            <div class="branch-card-sub">All Students • Sem 1</div>
+          </div>
+          <div class="branch-icon">⚙️</div>
+        </div>
+
+        <div class="branch-card" data-branch="trimester_dayscholars">
+          <div>
+            <div class="branch-card-name">Trimester Dayscholars</div>
+            <div class="branch-card-sub">CSE, AI&DS, ECE • Tri 1</div>
+          </div>
+          <div class="branch-icon">📅</div>
+        </div>
+
+        <div class="branch-card" data-branch="trimester_hostelers">
+          <div>
+            <div class="branch-card-name">Trimester Hostelers</div>
+            <div class="branch-card-sub">CSE, AI&DS, ECE • Tri 1</div>
+          </div>
+          <div class="branch-icon">📅</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SCREEN 2: Subject-by-Subject Selection -->
+    <section id="screen-subject" class="step-screen">
+      <div class="subject-card-header">
+        <span id="subject-code-tag" class="subject-code-tag">26MT1101</span>
+        <h2 id="subject-title" class="subject-card-title">Mathematics for Computation</h2>
+        <p class="subject-card-help">
+          💡 Tap faculty options in order of preference (1st tap = Priority 1, 2nd tap = Priority 2).
+        </p>
+
+        <div class="search-box">
+          <input type="text" id="subject-search-input" class="search-input" placeholder="Search professor name, section code (e.g. S01)...">
+        </div>
+      </div>
+
+      <!-- Faculty Cards List -->
+      <div id="faculty-options-list" class="faculty-options-list">
+        <!-- Dynamically rendered -->
+      </div>
+    </section>
+
+    <!-- SCREEN 3: Summary Ticket View -->
+    <section id="screen-summary" class="step-screen">
+      <div class="ticket-card">
+        <div class="ticket-header">
+          <div>
+            <h2 class="ticket-title">Registration Summary Ticket</h2>
+            <div id="ticket-branch-name" class="ticket-branch-tag">Branch Name</div>
+          </div>
+          <button class="btn btn-outline" id="change-branch-btn" style="font-size:12px; padding:6px 10px;">
+            Change Branch
+          </button>
+        </div>
+
+        <div id="summary-subjects-container">
+          <!-- Dynamically filled by app.js -->
+        </div>
+
+        <div style="display:flex; flex-direction:column; gap:10px; margin-top:20px;">
+          <button class="btn btn-primary" id="export-image-btn" style="width:100%;">
+            📸 Download Ticket Image (PNG)
+          </button>
+          <button class="btn" id="copy-summary-btn" style="width:100%;">
+            📋 Copy Text Summary
+          </button>
+          <button class="btn btn-outline" id="summary-bottom-back-btn" style="width:100%;">
+            ← Back to Subjects
+          </button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Sticky Bottom Navigation Bar -->
+  <footer id="bottom-bar" class="bottom-bar" style="display:none;">
+    <div class="bottom-bar-inner">
+      <button class="btn" id="prev-step-btn">← Back</button>
+      <button class="btn btn-outline" id="clear-subject-btn" style="font-size:12px;">Clear Subject</button>
+      <button class="btn btn-primary" id="next-step-btn">Next Subject →</button>
+    </div>
+  </footer>
+
+  <!-- Canvas Image Ticket Modal -->
+  <div class="modal-backdrop" id="ticket-modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 style="font-size:16px; font-weight:600;">Registration Ticket Image</h3>
+        <button id="modal-close-btn" style="background:none; border:none; color:#aaa; font-size:20px; cursor:pointer;">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div id="canvas-container"></div>
+      </div>
+      <div class="modal-footer">
+        <a id="download-link" download="klef_registration_ticket.png" class="btn btn-primary">
+          Save Image to Photos
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
